@@ -1,0 +1,1522 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no" />
+  <title>Portrait Cannon Shooter</title>
+  <style>
+    :root {
+      --bg: #07121f;
+      --panel: #102238;
+      --text: #e9f3ff;
+      --accent: #59b6ff;
+      --danger: #ff5e5e;
+      --ok: #74ff9b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: radial-gradient(circle at top, #133253 0%, var(--bg) 60%);
+      color: var(--text);
+      font-family: Arial, sans-serif;
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      overflow: hidden;
+      touch-action: none;
+    }
+    #gameWrap {
+      position: relative;
+      width: min(100vw, 480px);
+      height: 100vh;
+      max-height: 900px;
+      border-left: 1px solid #1f3d5f;
+      border-right: 1px solid #1f3d5f;
+      background: linear-gradient(to bottom, rgba(255,255,255,0.04), rgba(255,255,255,0));
+    }
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    #hud {
+      position: absolute;
+      top: 6px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(460px, 94vw);
+      background: transparent;
+      border: 0;
+      border-radius: 0;
+      padding: 0;
+      backdrop-filter: none;
+      line-height: 1.3;
+      user-select: none;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+    #lvPanel {
+      width: 100%;
+      height: 96px;
+      background: url("assets/ui_lv_panel.png") center/contain no-repeat;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      pointer-events: none;
+    }
+    #lvTopRow {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      width: 100%;
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+      align-items: baseline;
+      padding: 0;
+    }
+    #coinPanel {
+      position: absolute;
+      left: 10px;
+      top: 10px;
+      width: 88px;
+      height: 46px;
+      background: url("assets/ui_coin_icon.png") left center/46px 46px no-repeat;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      padding-right: 8px;
+      pointer-events: none;
+    }
+    #row2 {
+      display: flex;
+      width: 100%;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 0 8px;
+    }
+    #xpBar {
+      margin-top: 31px;
+      width: 100%;
+      height: 18px;
+      position: relative;
+      background-image: url("assets/ui_xp_track.png");
+      background-size: 100% 100%;
+      background-repeat: no-repeat;
+      border-radius: 99px;
+      overflow: hidden;
+    }
+    #xpFill {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 100%;
+      height: 100%;
+      background-image: url("assets/ui_xp_fill.png");
+      background-size: 100% 100%;
+      background-repeat: no-repeat;
+      transform-origin: left center;
+      transform: scaleX(0);
+      transition: transform 0.15s linear;
+    }
+
+    #coinText { font-weight: 900; color: #ffe27a; text-shadow: 0 0 14px rgba(255, 210, 80, 0.45); font-size: 13px; }
+
+    /* 中文注释：HUD文字强化“太空霓虹”可读性 */
+    #levelText { font-weight: 800; color: #e9f3ff; text-shadow: 0 0 10px rgba(89, 182, 255, 0.35); font-size: 22px; margin: 0 auto; }
+    #scoreText, #stateText { font-weight: 700; color: #bdd9f7; }
+    #overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      background: rgba(2, 9, 18, 0.92);
+      z-index: 10;
+      padding: 16px;
+      text-align: center;
+    }
+    /* 中文注释：全屏封面图（OpenAI 生成），标题与玩法已在图中呈现 */
+    #overlay.splashMode {
+      background:
+        linear-gradient(to bottom, rgba(2, 9, 18, 0.15) 0%, rgba(2, 9, 18, 0.55) 100%),
+        url("assets/splash_space_survival.png") center 38% / cover no-repeat;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 0 0 max(20px, env(safe-area-inset-bottom, 0px));
+    }
+    .panel {
+      width: min(92%, 380px);
+      background: var(--panel);
+      border: 1px solid #2e5784;
+      border-radius: 16px;
+      padding: 16px;
+    }
+    /* 中文注释：Splash 底部仅排版按钮与提示，无矩形底框 */
+    .splashPanel {
+      width: min(92%, 400px);
+      background: transparent;
+      border: none;
+      box-shadow: none;
+      backdrop-filter: none;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding: 0 12px 8px;
+      margin: 0 16px max(12px, env(safe-area-inset-bottom, 0px));
+    }
+    .splashPanel button {
+      margin-top: 0;
+    }
+    /* 中文注释：Game Over界面保持原样居中 */
+    .gameOverPanel {
+      display: block;
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: 22px;
+    }
+    p {
+      margin: 6px 0;
+      color: #bdd9f7;
+      font-size: 14px;
+    }
+    button {
+      margin-top: 12px;
+      width: 100%;
+      border: 0;
+      background: var(--accent);
+      color: #041525;
+      font-weight: 700;
+      font-size: 16px;
+      border-radius: 12px;
+      padding: 12px;
+      cursor: pointer;
+    }
+    .tip {
+      margin-top: 10px;
+      font-size: 12px;
+      color: #cfe8ff;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85), 0 0 12px rgba(0, 0, 0, 0.5);
+    }
+    #overlay.splashMode .splashPanel button {
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.4);
+    }
+  </style>
+</head>
+<body>
+  <div id="gameWrap">
+    <canvas id="game"></canvas>
+
+    <div id="coinPanel">
+      <span id="coinText">0</span>
+    </div>
+
+    <div id="hud">
+      <div id="lvPanel">
+        <div id="lvTopRow">
+          <span id="levelText">Lv 1</span>
+        </div>
+        <div id="xpBar"><div id="xpFill"></div></div>
+      </div>
+      <div id="row2">
+        <span id="scoreText">Score 0</span>
+        <span id="stateText">Alive</span>
+      </div>
+    </div>
+
+    <div id="overlay" class="splashMode">
+      <div class="panel splashPanel">
+        <button id="startBtn">START</button>
+        <div class="tip">If no sound at first tap once then press START again.</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("game");
+    const ctx = canvas.getContext("2d");
+    const wrap = document.getElementById("gameWrap");
+    const hud = document.getElementById("hud");
+    const overlay = document.getElementById("overlay");
+    const startBtn = document.getElementById("startBtn");
+    const levelText = document.getElementById("levelText");
+    const coinText = document.getElementById("coinText");
+    const scoreText = document.getElementById("scoreText");
+    const stateText = document.getElementById("stateText");
+    const xpFill = document.getElementById("xpFill");
+
+    // 中文注释：加载外部精灵图资源（若加载失败则自动回退到原本的形状绘制）
+    const images = {};
+    const ASSET = {
+      bgSpace: "assets/bg_space.png",
+      cannonMain: "assets/cannon_main.png",
+      rockSmall: "assets/rock_small.png",
+      rockMedium: "assets/rock_medium.png",
+      rockHuge: "assets/rock_huge.png",
+      monsterEnemy: "assets/monster_enemy.png",
+      coinPack: "assets/coin_pack.png",
+      coinIcon: "assets/ui_coin_icon.png",
+      powerInvincible: "assets/powerup_invincible.png",
+      powerShadow: "assets/powerup_shadow.png",
+      powerRapid: "assets/powerup_rapid.png"
+    };
+    let assetsReady = false;
+    function loadImage(src) {
+      return new Promise((resolve) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => resolve(null);
+        img.src = src;
+      });
+    }
+    (async function loadAssets() {
+      try {
+        const entries = Object.entries(ASSET);
+        const results = await Promise.all(entries.map(async ([k, v]) => [k, await loadImage(v)]));
+        for (const [k, img] of results) images[k] = img;
+      } finally {
+        assetsReady = true;
+      }
+    })();
+
+    // 中文注释：负责生成简单音效（射击、爆炸、拾取金币）
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    function tone({ freq = 440, type = "sine", dur = 0.08, vol = 0.06, slide = 1 }) {
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, now);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(40, freq * slide), now + dur);
+      gain.gain.setValueAtTime(vol, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      osc.connect(gain).connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + dur);
+    }
+    const sfx = {
+      // 中文注释：炮台射击声效改为“激光枪”感觉（更尖、更快的频率抖动）
+      shoot: () => {
+        tone({ freq: 980, type: "square", dur: 0.03, vol: 0.055, slide: 0.55 });
+        setTimeout(() => tone({ freq: 1260, type: "triangle", dur: 0.02, vol: 0.04, slide: 0.85 }), 18);
+      },
+      explosionSmall: () => tone({ freq: 180, type: "triangle", dur: 0.09, vol: 0.07, slide: 0.55 }),
+      explosionMedium: () => tone({ freq: 130, type: "sawtooth", dur: 0.12, vol: 0.085, slide: 0.5 }),
+      explosionHuge: () => tone({ freq: 90, type: "sawtooth", dur: 0.18, vol: 0.11, slide: 0.45 }),
+      explosionMonster: () => tone({ freq: 250, type: "square", dur: 0.16, vol: 0.09, slide: 0.35 }),
+      explosionCoinPack: () => tone({ freq: 600, type: "triangle", dur: 0.1, vol: 0.065, slide: 0.9 }),
+      coin: () => tone({ freq: 1100, type: "triangle", dur: 0.07, vol: 0.05, slide: 1.18 }),
+      // 中文注释：爆金币专用夸张声效（用于配合“每粒子都是金币”的动画）
+      coinBurst: () => {
+        tone({ freq: 780, type: "triangle", dur: 0.06, vol: 0.07, slide: 1.05 });
+        setTimeout(() => tone({ freq: 1040, type: "sawtooth", dur: 0.05, vol: 0.055, slide: 0.95 }), 45);
+        setTimeout(() => tone({ freq: 1380, type: "square", dur: 0.03, vol: 0.04, slide: 0.9 }), 80);
+      },
+      levelUp: () => {
+        tone({ freq: 620, type: "triangle", dur: 0.08, vol: 0.06, slide: 1.2 });
+        setTimeout(() => tone({ freq: 880, type: "triangle", dur: 0.1, vol: 0.06, slide: 1.35 }), 70);
+      }
+    };
+
+    // 中文注释：太空快节奏背景音乐（程序合成，不依赖音频文件）
+    let musicTimer = null;
+    function startMusic() {
+      if (musicTimer) return;
+      if (audioCtx.state === "suspended") audioCtx.resume();
+
+      const bpm = 165; // 快节奏
+      const stepDur = 60 / bpm / 4; // 16分音符
+      const root = 110; // A2
+      const leadSteps = [0, 7, 12, 7, 5, 7, 12, 14]; // 半音偏移序列
+      let step = 0;
+
+      function play(freq, type, vol, dur) {
+        const now = audioCtx.currentTime;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = "lowpass";
+        filter.frequency.setValueAtTime(1400, now);
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.exponentialRampToValueAtTime(Math.max(0.0001, vol), now + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+        osc.connect(filter).connect(gain).connect(audioCtx.destination);
+        osc.start(now);
+        osc.stop(now + dur + 0.02);
+      }
+
+      musicTimer = setInterval(() => {
+        // 间隔触发过快会积累音符，所以只在几个step上做旋律
+        const t = step % 16;
+        const leadIdx = step % leadSteps.length;
+        if (t % 2 === 0) {
+          const semis = leadSteps[leadIdx];
+          const freq = root * Math.pow(2, semis / 12);
+          play(freq, "sawtooth", 0.03, stepDur * 0.75);
+        }
+        // 每4拍加一点低音脉冲
+        if (t % 4 === 0) {
+          const bassFreq = root / 1.5 * (t % 8 === 0 ? 1 : 1.25);
+          play(bassFreq, "square", 0.022, stepDur * 0.9);
+        }
+
+        // 轻微随机“太空噪声”感
+        if (t === 13) {
+          const freq = 700 + Math.random() * 450;
+          play(freq, "triangle", 0.016, stepDur * 0.55);
+        }
+
+        step++;
+      }, Math.max(30, stepDur * 1000));
+    }
+
+    function stopMusic() {
+      if (!musicTimer) return;
+      clearInterval(musicTimer);
+      musicTimer = null;
+    }
+
+    function resize() {
+      const r = wrap.getBoundingClientRect();
+      canvas.width = Math.floor(r.width);
+      canvas.height = Math.floor(r.height);
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    const game = {
+      running: false,
+      over: false,
+      t: 0,
+      spawnTimer: 0,
+      shootTimer: 0,
+      score: 0,
+      coins: 0,
+      level: 1,
+      atk: 1,
+      xp: 0,
+      xpNeed: 8,
+      player: null,
+      bullets: [],
+      enemyBullets: [],
+      objects: [],
+      particles: [],
+      floatTexts: [],
+      spawnIndex: 0,
+      shakeTime: 0,
+      shakePower: 0,
+      keys: { left: false, right: false },
+      touchX: null
+    };
+
+    // 中文注释：正式难度参数（非测试数据）
+    const MAX_OBJECTS = 14;
+    const BASE_SPAWN_INTERVAL = 1.12;
+    // 中文注释：图标渲染缩放
+    const ICON_RENDER_SCALE = 2; // 所有非道具图标显示变为原来的2倍
+    const POWERUP_RENDER_SCALE = 3; // 道具图标显示为原来的3倍
+    // 中文注释：5种可掉落目标的平衡参数（按小石头一击必杀为基准）
+    const TYPES = {
+      smallRock: { w: 22, h: 22, hp: 1, speed: 120, score: 10, coin: 1, color: "#a7b7c9", sfx: "explosionSmall" },
+      mediumRock: { w: 34, h: 34, hp: 3, speed: 95, score: 30, coin: 2, color: "#8e9db2", sfx: "explosionMedium" },
+      hugeRock: { w: 54, h: 54, hp: 12, speed: 68, score: 120, coin: 10, color: "#6f8199", sfx: "explosionHuge" },
+      monster: { w: 44, h: 44, hp: 6, speed: 76, score: 80, coin: 5, color: "#ff8585", sfx: "explosionMonster", shootCd: 1.8 },
+      coinPack: { w: 30, h: 30, hp: 2, speed: 105, score: 20, coin: 0, color: "#ffe27a", sfx: "explosionCoinPack" },
+      invincibleItem: { w: 24, h: 24, hp: 1, speed: 90, score: 0, coin: 0, color: "#91e6ff", sfx: "coin" },
+      shadowItem: { w: 24, h: 24, hp: 1, speed: 90, score: 0, coin: 0, color: "#cbb2ff", sfx: "coin" },
+      rapidItem: { w: 24, h: 24, hp: 1, speed: 90, score: 0, coin: 0, color: "#ffcf7c", sfx: "coin" }
+    };
+
+    function isRockType(type) {
+      return type === "smallRock" || type === "mediumRock" || type === "hugeRock";
+    }
+
+    function getRockWeight(type) {
+      if (type === "smallRock") return 1;
+      if (type === "mediumRock") return 2;
+      return 3;
+    }
+
+    function isPowerupType(type) {
+      return type === "invincibleItem" || type === "shadowItem" || type === "rapidItem";
+    }
+
+    // 中文注释：invincible 和 accelerate 这两个道具不能被子弹打到，只能被炮台接触拾取生效
+    function isBulletImmunePowerup(type) {
+      return type === "invincibleItem" || type === "rapidItem";
+    }
+
+    // 中文注释：根据对象类型决定绘制时的缩放倍数（不改变碰撞/物理，用于“只放大图标”）
+    function getRenderScaleForType(type) {
+      return isPowerupType(type) ? POWERUP_RENDER_SCALE : ICON_RENDER_SCALE;
+    }
+
+    // 中文注释：大岩石被击碎时，分裂成多个小石头并四散弹开
+    function spawnHugeRockFragments(parent) {
+      const fragmentCount = 4; // 改为分裂4个小石头
+      for (let i = 0; i < fragmentCount; i++) {
+        const angle = (-Math.PI * 0.9) + (Math.PI * 0.8) * (i / Math.max(1, fragmentCount - 1)) + (Math.random() - 0.5) * 0.35;
+        const speed = 170 + Math.random() * 150;
+        const frag = {
+          type: "smallRock",
+          x: parent.x + (Math.random() - 0.5) * 12,
+          y: parent.y + (Math.random() - 0.5) * 10,
+          w: TYPES.smallRock.w,
+          h: TYPES.smallRock.h,
+          hp: 1,
+          maxHp: 1,
+          speed: TYPES.smallRock.speed,
+          score: Math.max(2, Math.floor(TYPES.smallRock.score * 0.5)),
+          coin: 0,
+          color: TYPES.smallRock.color,
+          sfx: TYPES.smallRock.sfx,
+          shootCd: 0,
+          shootTimer: 0,
+          packCoins: 0,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          onGround: false,
+          crackLevel: 0,
+          maxBounces: 3,
+          bouncesLeft: 3,
+          removeMe: false,
+          shatterFlash: 0,
+          removeDelay: 0
+        };
+        game.objects.push(frag);
+      }
+    }
+
+    function resetGame() {
+      game.running = true;
+      game.over = false;
+      game.t = 0;
+      game.spawnTimer = 0;
+      game.shootTimer = 0;
+      game.score = 0;
+      game.coins = 0;
+      game.level = 1;
+      game.atk = 1;
+      game.xp = 0;
+      game.xpNeed = 8;
+      game.bullets = [];
+      game.enemyBullets = [];
+      game.objects = [];
+      game.particles = [];
+      game.floatTexts = [];
+      game.spawnIndex = 0;
+      game.player = {
+        x: canvas.width * 0.5,
+        y: canvas.height - 56,
+        w: 44,
+        h: 28,
+        speed: 310,
+        alive: true,
+        levelFlash: 0,
+        effects: {
+          invincible: 0,
+          shadow: 0,
+          rapid: 0
+        }
+      };
+      updateHud();
+    }
+
+    // 中文注释：对象从HUD经验条下方开始出现并下落
+    function getSpawnStartY(objH) {
+      const wrapRect = wrap.getBoundingClientRect();
+      const hudRect = hud.getBoundingClientRect();
+      const hudBottomInCanvas = hudRect.bottom - wrapRect.top;
+      return Math.max(objH * 0.55 + 6, hudBottomInCanvas + objH * 0.55 + 6);
+    }
+
+    // 中文注释：效果持续5秒，最后1秒闪烁提示即将结束
+    function effectVisible(timer) {
+      return timer > 1 || Math.floor(timer * 12) % 2 === 0;
+    }
+
+    function activatePowerup(type) {
+      if (type === "invincibleItem") game.player.effects.invincible = 5;
+      if (type === "shadowItem") game.player.effects.shadow = 5;
+      if (type === "rapidItem") game.player.effects.rapid = 5;
+      game.floatTexts.push({
+        x: game.player.x,
+        y: game.player.y - game.player.h * 1.2,
+        text: type === "invincibleItem" ? "INVINCIBLE!" : (type === "shadowItem" ? "SHADOW!" : "RAPID!"),
+        color: type === "invincibleItem" ? "#93edff" : (type === "shadowItem" ? "#dbc8ff" : "#ffd48b"),
+        life: 0.9,
+        vy: -52
+      });
+      sfx.coin();
+    }
+
+    // 中文注释：按等级返回炮台外观配置（颜色、额外装饰和炮管数量）
+    function getCannonStyle(level) {
+      if (level >= 10) return { body: "#ffcf66", barrel: "#fff3d0", trim: "#ff8f3f", barrels: 3, wing: true };
+      if (level >= 7) return { body: "#c692ff", barrel: "#f2e4ff", trim: "#8d56ff", barrels: 3, wing: true };
+      if (level >= 5) return { body: "#72d5ff", barrel: "#dff7ff", trim: "#3f9dff", barrels: 2, wing: true };
+      if (level >= 3) return { body: "#8fffb6", barrel: "#e8ffef", trim: "#43cc7d", barrels: 2, wing: false };
+      return { body: "#7ec5ff", barrel: "#d7f0ff", trim: "#3f8fd4", barrels: 1, wing: false };
+    }
+
+    // 中文注释：教学关按等级逐步解锁对象：1~5级依次出现新内容，之后全部解锁
+    function getUnlockedObjectCount() {
+      return Math.max(1, Math.min(5, game.level));
+    }
+
+    // 中文注释：教学关道具解锁顺序：Lv2 无敌，Lv3 影分身，Lv4 加速；Lv1 不出道具
+    function getUnlockedPowerupTypes() {
+      if (game.level <= 1) return [];
+      if (game.level === 2) return ["invincibleItem"];
+      if (game.level === 3) return ["invincibleItem", "shadowItem"];
+      return ["invincibleItem", "shadowItem", "rapidItem"];
+    }
+
+    // 中文注释：道具出现概率随等级缓慢增加，前期教学更友好，后期适度提高
+    function getPowerupSpawnChance() {
+      const phase = game.xpNeed > 0 ? game.xp / game.xpNeed : 0;
+      if (game.level <= 1) return 0;
+      if (game.level === 2) return 0.035 + phase * 0.01;
+      if (game.level === 3) return 0.05 + phase * 0.01;
+      return Math.min(0.09, 0.06 + Math.min(0.025, (game.level - 4) * 0.004) + phase * 0.008);
+    }
+
+    // 中文注释：按权重随机抽取对象，权重大出现概率更高
+    function pickByWeight(entries) {
+      const total = entries.reduce((sum, e) => sum + e.w, 0);
+      let roll = Math.random() * total;
+      for (const e of entries) {
+        roll -= e.w;
+        if (roll <= 0) return e.type;
+      }
+      return entries[entries.length - 1].type;
+    }
+
+    function spawnObject() {
+      if (game.objects.length >= MAX_OBJECTS) return;
+
+      const unlockedPowerups = getUnlockedPowerupTypes();
+      if (unlockedPowerups.length > 0 && Math.random() < getPowerupSpawnChance()) {
+        const powerupTypes = unlockedPowerups;
+        const type = powerupTypes[Math.floor(Math.random() * powerupTypes.length)];
+        const base = TYPES[type];
+        game.objects.push({
+          type,
+          x: 24 + Math.random() * (canvas.width - 48),
+          y: getSpawnStartY(base.h),
+          w: base.w,
+          h: base.h,
+          hp: 1,
+          maxHp: 1,
+          speed: base.speed,
+          score: 0,
+          coin: 0,
+          color: base.color,
+          sfx: base.sfx,
+          shootCd: 0,
+          shootTimer: 0,
+          packCoins: 0,
+          vx: 0,
+          vy: base.speed,
+          onGround: false,
+          crackLevel: 0,
+          maxBounces: 0,
+          bouncesLeft: 0,
+          removeMe: false
+        });
+        return;
+      }
+
+      const unlockedCount = getUnlockedObjectCount();
+      let pool = [{ type: "smallRock", w: 100 }];
+      if (unlockedCount === 2) {
+        pool = [
+          { type: "smallRock", w: 78 },
+          { type: "mediumRock", w: 22 }
+        ];
+      } else if (unlockedCount === 3) {
+        pool = [
+          { type: "smallRock", w: 66 },
+          { type: "mediumRock", w: 24 },
+          { type: "hugeRock", w: 10 }
+        ];
+      } else if (unlockedCount === 4) {
+        pool = [
+          { type: "smallRock", w: 56 },
+          { type: "mediumRock", w: 24 },
+          { type: "hugeRock", w: 13 },
+          { type: "monster", w: 7 }
+        ];
+      } else if (unlockedCount >= 5) {
+        pool = [
+          { type: "smallRock", w: 48 },
+          { type: "mediumRock", w: 23 },
+          { type: "hugeRock", w: 13 },
+          { type: "monster", w: 8 },
+          { type: "coinPack", w: 8 }
+        ];
+      }
+
+      const type = pickByWeight(pool);
+      const base = TYPES[type];
+      const phase = game.xpNeed > 0 ? game.xp / game.xpNeed : 0;
+      const x = 20 + Math.random() * (canvas.width - 40);
+      const extraCoins = type === "coinPack" ? [5, 10, 20, 30][Math.floor(Math.random() * 4)] : 0;
+      const hpScale = 1 + Math.max(0, game.level - 1) * 0.06 + phase * 0.06;
+      const scaledHp = type === "smallRock" ? base.hp : Math.max(1, Math.round(base.hp * hpScale));
+      const scaledSpeed = base.speed + Math.max(0, game.level - 1) * 4 + phase * 8;
+      const scaledShootCd = base.shootCd ? Math.max(1.35, base.shootCd - (game.level - 1) * 0.05 - phase * 0.08) : 0;
+      const rockSeedVx = isRockType(type) ? (Math.random() - 0.5) * 24 : 0;
+      const rockBounces = isRockType(type) ? 3 : 0;
+      game.objects.push({
+        type,
+        x,
+        y: getSpawnStartY(base.h),
+        w: base.w,
+        h: base.h,
+        hp: scaledHp,
+        maxHp: scaledHp,
+        speed: scaledSpeed,
+        score: base.score,
+        coin: base.coin,
+        color: base.color,
+        sfx: base.sfx,
+        shootCd: scaledShootCd,
+        shootTimer: 0.3 + Math.random() * 1.1,
+        packCoins: extraCoins,
+        vx: rockSeedVx,
+        vy: scaledSpeed,
+        onGround: false,
+        crackLevel: 0,
+        maxBounces: rockBounces,
+        bouncesLeft: rockBounces,
+        removeMe: false,
+        shatterFlash: 0,
+        removeDelay: 0
+      });
+    }
+
+    function autoShoot() {
+      const p = game.player;
+      const bulletRadius = Math.min(11, 4 + Math.floor((game.level - 1) / 2));
+      const bulletDmg = game.atk + Math.floor((game.level - 1) * 0.35);
+      const bulletSpeed = 520 + Math.min(80, game.level * 4);
+      game.bullets.push({
+        x: p.x,
+        y: p.y - p.h * 0.6,
+        r: bulletRadius,
+        speed: bulletSpeed,
+        dmg: bulletDmg
+      });
+      if (p.effects.shadow > 0) {
+        const shadowBulletOffsetX = p.w * ICON_RENDER_SCALE * 0.38;
+        game.bullets.push({
+          x: p.x + shadowBulletOffsetX,
+          y: p.y - p.h * 0.58,
+          r: bulletRadius,
+          speed: bulletSpeed,
+          dmg: bulletDmg
+        });
+      }
+      sfx.shoot();
+    }
+
+    function addParticles(x, y, color, count = 10) {
+      for (let i = 0; i < count; i++) {
+        game.particles.push({
+          x, y, color,
+          vx: (Math.random() - 0.5) * 180,
+          vy: (Math.random() - 0.5) * 180,
+          life: 0.5 + Math.random() * 0.4
+        });
+      }
+    }
+
+    // 中文注释：金币包专用的夸张爆金币特效
+    function addCoinBurst(x, y, count = 44) {
+      const goldColors = ["#ffd84d", "#ffef9a", "#ffbf3d", "#ffe06d"];
+      for (let i = 0; i < count; i++) {
+        const angle = Math.random() * Math.PI * 2;
+        const speed = 90 + Math.random() * 260;
+        game.particles.push({
+          x: x + (Math.random() - 0.5) * 10,
+          y: y + (Math.random() - 0.5) * 8,
+          color: goldColors[Math.floor(Math.random() * goldColors.length)],
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed - 30,
+          life: 0.7 + Math.random() * 0.6,
+          size: 7 + Math.random() * 10,
+          coinParticle: true
+        });
+      }
+    }
+
+    // 中文注释：金币环特效，形成一圈向外扩散的金币喷射
+    function addCoinRing(x, y, count = 20) {
+      const goldColors = ["#ffd84d", "#ffef9a", "#ffbf3d", "#ffe06d"];
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count;
+        const speed = 220 + Math.random() * 90;
+        game.particles.push({
+          x,
+          y,
+          color: goldColors[Math.floor(Math.random() * goldColors.length)],
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          life: 0.55 + Math.random() * 0.35,
+          size: 7 + Math.random() * 6,
+          coinParticle: true
+        });
+      }
+    }
+
+    function collide(a, b) {
+      return Math.abs(a.x - b.x) * 2 < (a.w + b.w) && Math.abs(a.y - b.y) * 2 < (a.h + b.h);
+    }
+
+    // 中文注释：固定种子随机数，让裂缝在每一帧都稳定，不会闪烁“假裂纹”
+    function mulberry32(seed) {
+      let t = seed >>> 0;
+      return function () {
+        t += 0x6D2B79F5;
+        let r = Math.imul(t ^ (t >>> 15), 1 | t);
+        r ^= r + Math.imul(r ^ (r >>> 7), 61 | r);
+        return ((r ^ (r >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function gainXp(v) {
+      game.xp += v;
+      while (game.xp >= game.xpNeed) {
+        game.xp -= game.xpNeed;
+        game.level++;
+        game.atk++;
+        game.xpNeed = Math.floor(game.xpNeed * 1.28 + 2);
+        // 中文注释：升级时在炮台上方生成“等级上浮文字”
+        game.floatTexts.push({
+          x: game.player.x,
+          y: game.player.y - game.player.h,
+          text: `Lv.${game.level}!`,
+          color: "#8dffaf",
+          life: 1.05,
+          vy: -58
+        });
+        game.player.levelFlash = 0.4;
+        sfx.levelUp();
+      }
+    }
+
+    function killPlayer() {
+      game.player.alive = false;
+      game.running = false;
+      game.over = true;
+      stateText.textContent = "Dead";
+      stopMusic();
+      addParticles(game.player.x, game.player.y, "#ff8080", 30);
+      sfx.explosionHuge();
+      showGameOver();
+    }
+
+    function showGameOver() {
+      overlay.classList.remove("splashMode");
+      overlay.style.display = "flex";
+      const panel = overlay.querySelector(".panel");
+      panel.classList.remove("splashPanel");
+      panel.classList.add("gameOverPanel");
+      panel.innerHTML = `
+        <h1>Game Over</h1>
+        <p>Score: ${game.score}</p>
+        <p>Coins: ${game.coins}</p>
+        <p>Level: ${game.level}</p>
+        <button id="restartBtn">Restart</button>
+        <div class="tip">Tip: stay near the bottom, move early.</div>
+      `;
+      document.getElementById("restartBtn").onclick = () => {
+        if (audioCtx.state === "suspended") audioCtx.resume();
+        overlay.style.display = "none";
+        startGame();
+      };
+    }
+
+    function updateHud() {
+      levelText.textContent = `Lv ${game.level}`;
+      coinText.textContent = `${game.coins}`;
+      scoreText.textContent = `Score ${game.score}`;
+      stateText.textContent = game.player && game.player.alive ? "Alive" : "Dead";
+      const p = Math.max(0, Math.min(100, (game.xp / game.xpNeed) * 100));
+      // 中文注释：使用美术资源进度条时，用 scaleX 控制填充比例
+      xpFill.style.transform = `scaleX(${p / 100})`;
+    }
+
+    function update(dt) {
+      if (!game.running) return;
+      game.t += dt;
+
+      const p = game.player;
+
+      if (game.keys.left) p.x -= p.speed * dt;
+      if (game.keys.right) p.x += p.speed * dt;
+      if (game.touchX !== null) {
+        // 中文注释：指针控制改为高灵敏紧随，快速移动鼠标时炮台会立即跟上
+        p.x = game.touchX;
+      }
+      p.x = Math.max(p.w * 0.5 + 4, Math.min(canvas.width - p.w * 0.5 - 4, p.x));
+
+      game.shootTimer += dt;
+      const rapidMul = p.effects.rapid > 0 ? 0.5 : 1;
+      const shootInterval = Math.max(0.08, (0.3 - (game.level - 1) * 0.01) * rapidMul);
+      if (game.shootTimer >= shootInterval) {
+        game.shootTimer = 0;
+        autoShoot();
+      }
+
+      p.effects.invincible = Math.max(0, p.effects.invincible - dt);
+      p.effects.shadow = Math.max(0, p.effects.shadow - dt);
+      p.effects.rapid = Math.max(0, p.effects.rapid - dt);
+
+      game.spawnTimer += dt;
+      const unlockedCount = getUnlockedObjectCount();
+      const phase = game.xpNeed > 0 ? game.xp / game.xpNeed : 0;
+      const spawnInterval = Math.max(
+        0.52,
+        BASE_SPAWN_INTERVAL - (unlockedCount - 1) * 0.08 - phase * 0.06 - Math.min(0.16, (game.level - 1) * 0.012)
+      );
+      if (game.spawnTimer >= spawnInterval) {
+        game.spawnTimer = 0;
+        spawnObject();
+      }
+
+      for (const b of game.bullets) b.y -= b.speed * dt;
+      game.bullets = game.bullets.filter(b => b.y > -20);
+
+      for (const eb of game.enemyBullets) eb.y += eb.speed * dt;
+      game.enemyBullets = game.enemyBullets.filter(eb => eb.y < canvas.height + 20);
+
+      for (const o of game.objects) {
+        if (isRockType(o.type)) {
+          // 中文注释：恢复旧难度节奏——空中下落速度接近原先speed，不再快速重力加速
+          const gravity = 180;
+          // 中文注释：地面线与炮台底边对齐（同一地平线）
+          const groundY = p.y + p.h * 0.5;
+          const floorY = groundY - o.h * 0.5;
+          const wallLeft = o.w * 0.5;
+          const wallRight = canvas.width - o.w * 0.5;
+          const fallSpeedCap = o.speed + 20;
+          o.vy += gravity * dt;
+          if (!o.onGround) o.vy = Math.min(fallSpeedCap, o.vy);
+          if (o.onGround) o.vx *= 0.985;
+          o.x += o.vx * dt;
+          o.y += o.vy * dt;
+
+          // 中文注释：岩石落地后会按受力方向反弹，不再直接导致玩家死亡
+          if (o.y >= floorY) {
+            o.y = floorY;
+            if (o.removeDelay > 0) {
+              o.vy = 0;
+              o.vx = 0;
+              o.onGround = true;
+            } else if (o.bouncesLeft > 0) {
+              // 中文注释：所有rock落地都会弹起；越重弹得越低，越轻弹得越高
+              const usedBounceCount = (o.maxBounces || 1) - o.bouncesLeft;
+              const weight = getRockWeight(o.type);
+              const weightScale = weight === 1 ? 1.05 : (weight === 2 ? 0.82 : 0.64);
+              const bounceHeightScale = Math.max(0.2, (1 - usedBounceCount * 0.24) * weightScale);
+              const targetApexY = p.y - p.h * (2.2 * bounceHeightScale);
+              const targetRise = Math.max(16, floorY - targetApexY);
+              const minBounceVy = Math.sqrt(2 * gravity * targetRise);
+              const impactBounceVy = Math.abs(o.vy) * ((0.62 - usedBounceCount * 0.06) * weightScale);
+              const bounceVy = Math.max(minBounceVy, impactBounceVy);
+              o.vy = -Math.min(420, bounceVy);
+              o.vx *= 0.94;
+              if (Math.abs(o.vx) < 8) o.vx += (Math.random() - 0.5) * 16;
+              o.bouncesLeft -= 1;
+              o.onGround = true;
+              if (o.bouncesLeft === 0) {
+                // 中文注释：第3次落地反弹完成后，下一次触地时先闪白再消失
+                o.shatterFlash = 0.15;
+                o.removeDelay = 0.15;
+                o.vy = 0;
+                o.vx = 0;
+              }
+            } else {
+              // 中文注释：弹跳次数耗尽后，触地闪白并碎掉
+              if (o.removeDelay <= 0) {
+                o.shatterFlash = 0.15;
+                o.removeDelay = 0.15;
+              }
+              o.vy = 0;
+              o.vx = 0;
+              o.onGround = true;
+            }
+          } else {
+            o.onGround = false;
+          }
+
+          // 中文注释：每次命中会留下闪光时间 flashLife，用于高亮光线；命中点本身保留供裂缝走向参考
+          if (o.crackImpacts && o.crackImpacts.length > 0) {
+            for (const ci of o.crackImpacts) {
+              if (ci.flashLife > 0) ci.flashLife -= dt;
+            }
+          }
+
+          if (o.x <= wallLeft) {
+            o.x = wallLeft;
+            // 中文注释：边缘反弹改为温和推开，避免一口气横穿屏幕
+            const pushDistance = o.w * (2 + Math.random()); // 2~3个石头宽度
+            const targetVx = pushDistance / 0.32;
+            o.vx = Math.min(80, Math.max(28, targetVx));
+          } else if (o.x >= wallRight) {
+            o.x = wallRight;
+            const pushDistance = o.w * (2 + Math.random()); // 2~3个石头宽度
+            const targetVx = pushDistance / 0.32;
+            o.vx = -Math.min(80, Math.max(28, targetVx));
+          }
+        } else {
+          o.y += o.speed * dt;
+        }
+
+        if (o.type === "monster") {
+          o.shootTimer += dt;
+          if (o.shootTimer >= o.shootCd) {
+            o.shootTimer = 0;
+            game.enemyBullets.push({ x: o.x, y: o.y + 10, w: 8, h: 12, speed: 170 + game.level * 5 });
+          }
+        }
+
+        if (isRockType(o.type) && o.removeDelay > 0) {
+          o.removeDelay -= dt;
+          o.shatterFlash = Math.max(0, o.shatterFlash - dt);
+          if (o.removeDelay <= 0) {
+            o.removeMe = true;
+            addParticles(o.x, o.y, "#ffffff", 8);
+          }
+        }
+      }
+
+      // 子弹命中目标
+      for (let i = game.bullets.length - 1; i >= 0; i--) {
+        const b = game.bullets[i];
+        const bb = { x: b.x, y: b.y, w: b.r * 2, h: b.r * 2 };
+        let hit = false;
+        for (let j = game.objects.length - 1; j >= 0; j--) {
+          const o = game.objects[j];
+          if (collide(bb, o)) {
+            // 中文注释：道具被子弹命中也会立刻生效，避免被误打掉后看不到效果
+            if (isPowerupType(o.type)) {
+              // invincible / accelerate：忽略子弹碰撞，让它们只能落到炮台高度后被接触生效
+              if (isBulletImmunePowerup(o.type)) {
+                continue;
+              }
+              activatePowerup(o.type);
+              o.removeMe = true;
+              hit = true;
+              break;
+            }
+            o.hp -= b.dmg;
+            if (isRockType(o.type) && o.maxHp > 1) {
+              const damageRatio = 1 - Math.max(0, Math.min(1, o.hp / Math.max(1, o.maxHp)));
+              o.crackLevel = Math.max(1, Math.ceil(damageRatio * 10));
+              // 中文注释：记录本次命中的“裂开起点”，用于生成真实碎裂纹理
+              if (!o.crackSeed) o.crackSeed = Math.random();
+              if (!o.crackImpacts) o.crackImpacts = [];
+              const ang = Math.atan2(b.y - o.y, b.x - o.x);
+              o.crackImpacts.push({
+                x: b.x,
+                y: b.y,
+                angle: ang,
+                flashLife: 0.52
+              });
+              // 保留最近几次命中，避免无限增长
+              if (o.crackImpacts.length > 4) o.crackImpacts.shift();
+            }
+            hit = true;
+            if (o.hp <= 0) {
+              game.score += o.score;
+              const coins = o.type === "coinPack" ? o.packCoins : o.coin;
+              game.coins += coins;
+              gainXp(1);
+              if (o.type === "coinPack") {
+                // 中文注释：金币包被击破时，每个粒子都绘制成“金币图标”
+                addCoinBurst(o.x, o.y, 64);
+                addCoinRing(o.x, o.y, 28);
+                game.shakeTime = Math.max(game.shakeTime, 0.18);
+                game.shakePower = Math.max(game.shakePower, 5);
+                // 中文注释：爆金币声效与粒子动画同步
+                sfx.coinBurst();
+                setTimeout(() => sfx.coinBurst(), 55);
+                setTimeout(() => sfx.coinBurst(), 110);
+              } else {
+                addParticles(o.x, o.y, o.color, 12 + Math.floor(o.w / 8));
+              }
+              if (o.type === "hugeRock") spawnHugeRockFragments(o);
+              sfx[o.sfx]();
+              if (coins > 0) sfx.coin();
+              game.objects.splice(j, 1);
+            }
+            break;
+          }
+        }
+        if (hit) game.bullets.splice(i, 1);
+      }
+
+      const playerBox = { x: p.x, y: p.y, w: p.w, h: p.h };
+
+      // 中文注释：炮台接触道具即拾取，触发5秒效果
+      for (const o of game.objects) {
+        if (isPowerupType(o.type) && collide(playerBox, o)) {
+          activatePowerup(o.type);
+          o.removeMe = true;
+        }
+      }
+
+      // 中文注释：玩家死亡条件改为“被任意岩石击中”，无敌状态下不会死亡
+      for (const o of game.objects) {
+        if (isRockType(o.type) && collide(playerBox, o) && p.effects.invincible <= 0) return killPlayer();
+      }
+
+      game.objects = game.objects.filter(o => o.y - o.h * 0.5 <= canvas.height + 18 || isRockType(o.type));
+      game.objects = game.objects.filter(o => !o.removeMe);
+
+      for (const p of game.particles) {
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.vy += 260 * dt;
+        p.life -= dt;
+      }
+      game.particles = game.particles.filter(p => p.life > 0);
+
+      if (game.shakeTime > 0) {
+        game.shakeTime = Math.max(0, game.shakeTime - dt);
+      }
+
+      for (const f of game.floatTexts) {
+        f.y += f.vy * dt;
+        f.life -= dt;
+      }
+      game.floatTexts = game.floatTexts.filter(f => f.life > 0);
+      if (game.player.levelFlash > 0) game.player.levelFlash -= dt;
+
+      updateHud();
+    }
+
+    function drawGridBackground() {
+      const bg = images.bgSpace;
+      if (bg) {
+        // 中文注释：先绘制科技太空背景，再叠加一点点网格呼吸感
+        ctx.save();
+        ctx.globalAlpha = 0.86; // 中文注释：整体调暗，避免背景抢画面注意力
+        ctx.drawImage(bg, 0, 0, canvas.width, canvas.height);
+
+        // 中文注释：增加深邃暗角，让背景有“空间纵深”感
+        const cx = canvas.width * 0.5;
+        const cy = canvas.height * 0.42;
+        const r = Math.max(canvas.width, canvas.height) * 0.7;
+        const vignette = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+        vignette.addColorStop(0, "rgba(0,0,0,0)");
+        vignette.addColorStop(0.55, "rgba(0,0,0,0.12)");
+        vignette.addColorStop(1, "rgba(0,0,0,0.58)");
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = vignette;
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.restore();
+      } else {
+        ctx.fillStyle = "#07121f";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+      }
+
+      ctx.globalAlpha = 0.06; // 中文注释：更低的网格透明度，提升“深邃”
+      ctx.strokeStyle = "#2a4968";
+      ctx.lineWidth = 1;
+      for (let y = 0; y < canvas.height; y += 48) {
+        ctx.beginPath();
+        ctx.moveTo(0, y + (game.t * 28) % 48);
+        ctx.lineTo(canvas.width, y + (game.t * 28) % 48);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    function draw() {
+      drawGridBackground();
+      const shakeStrength = game.shakeTime > 0 ? (game.shakePower * (game.shakeTime / 0.18)) : 0;
+      const shakeX = shakeStrength > 0 ? (Math.random() - 0.5) * shakeStrength * 2 : 0;
+      const shakeY = shakeStrength > 0 ? (Math.random() - 0.5) * shakeStrength * 2 : 0;
+      ctx.save();
+      ctx.translate(shakeX, shakeY);
+
+      // 玩家炮台
+      const p = game.player;
+      if (p && p.alive) {
+        const style = getCannonStyle(game.level);
+        const bodyW = p.w + Math.min(24, Math.floor((game.level - 1) / 2) * 4);
+        const bodyH = p.h + Math.min(10, Math.floor((game.level - 1) / 3) * 2);
+        const cannonDrawW = p.w * ICON_RENDER_SCALE;
+        const cannonDrawH = p.h * ICON_RENDER_SCALE;
+        const flashAlpha = Math.max(0, p.levelFlash * 1.8);
+        const showInvincibleFx = p.effects.invincible > 0 && effectVisible(p.effects.invincible);
+        const showShadowFx = p.effects.shadow > 0 && effectVisible(p.effects.shadow);
+        const showRapidFx = p.effects.rapid > 0 && effectVisible(p.effects.rapid);
+
+        if (showShadowFx) {
+          const cannonImg = images.cannonMain;
+          const shadowX = p.x + cannonDrawW * 0.55;
+          // 中文注释：影子炮=同款炮台图片，整体虚化并半透明；最后1秒闪动由 effectVisible 控制
+          if (cannonImg) {
+            ctx.save();
+            ctx.globalAlpha = 0.42;
+            ctx.filter = "blur(1.8px)";
+            ctx.shadowColor = "#cbb7ff";
+            ctx.shadowBlur = 14;
+            ctx.drawImage(cannonImg, shadowX - cannonDrawW / 2, p.y - cannonDrawH / 2, cannonDrawW, cannonDrawH);
+            ctx.restore();
+          }
+        }
+        const cannonImg = images.cannonMain;
+        if (cannonImg) {
+          ctx.drawImage(cannonImg, p.x - cannonDrawW / 2, p.y - cannonDrawH / 2, cannonDrawW, cannonDrawH);
+        } else {
+          if (style.wing) {
+            ctx.fillStyle = style.trim;
+            ctx.beginPath();
+            ctx.roundRect(p.x - bodyW * 0.75, p.y - bodyH * 0.05, bodyW * 0.25, bodyH * 0.4, 6);
+            ctx.roundRect(p.x + bodyW * 0.5, p.y - bodyH * 0.05, bodyW * 0.25, bodyH * 0.4, 6);
+            ctx.fill();
+          }
+          ctx.fillStyle = style.body;
+          ctx.beginPath();
+          ctx.roundRect(p.x - bodyW / 2, p.y - bodyH / 2, bodyW, bodyH, 8);
+          ctx.fill();
+          ctx.fillStyle = style.trim;
+          ctx.fillRect(p.x - bodyW * 0.42, p.y + bodyH * 0.05, bodyW * 0.84, 4);
+          ctx.fillStyle = style.barrel;
+          const barrelGap = 10;
+          if (style.barrels === 1) {
+            ctx.fillRect(p.x - 4, p.y - bodyH / 2 - 12, 8, 14);
+          } else if (style.barrels === 2) {
+            ctx.fillRect(p.x - barrelGap * 0.6 - 3, p.y - bodyH / 2 - 11, 6, 13);
+            ctx.fillRect(p.x + barrelGap * 0.6 - 3, p.y - bodyH / 2 - 11, 6, 13);
+          } else {
+            ctx.fillRect(p.x - barrelGap - 3, p.y - bodyH / 2 - 11, 6, 13);
+            ctx.fillRect(p.x - 3, p.y - bodyH / 2 - 13, 6, 15);
+            ctx.fillRect(p.x + barrelGap - 3, p.y - bodyH / 2 - 11, 6, 13);
+          }
+        }
+        if (flashAlpha > 0) {
+          ctx.globalAlpha = Math.min(0.85, flashAlpha);
+          ctx.strokeStyle = "#d0ffdf";
+          ctx.lineWidth = 3 * ICON_RENDER_SCALE;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, Math.max(cannonDrawW, cannonDrawH) * 0.75, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+        }
+
+        if (showInvincibleFx) {
+          ctx.globalAlpha = 0.42;
+          ctx.fillStyle = "#9befff";
+          ctx.beginPath();
+          ctx.ellipse(p.x, p.y - 4 * ICON_RENDER_SCALE, cannonDrawW * 0.95, cannonDrawH * 1.05, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalAlpha = 1;
+          ctx.strokeStyle = "#c8f8ff";
+          ctx.lineWidth = 2 * ICON_RENDER_SCALE;
+          ctx.beginPath();
+          ctx.ellipse(p.x, p.y - 4 * ICON_RENDER_SCALE, cannonDrawW * 0.95, cannonDrawH * 1.05, 0, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.strokeStyle = "#ffffff";
+          ctx.lineWidth = 1.2 * ICON_RENDER_SCALE;
+          ctx.beginPath();
+          ctx.ellipse(p.x, p.y - 4 * ICON_RENDER_SCALE, cannonDrawW * 1.08, cannonDrawH * 1.18, 0, Math.PI * 0.15, Math.PI * 0.85);
+          ctx.stroke();
+        }
+        if (showRapidFx) {
+          ctx.strokeStyle = "#ffd38b";
+          ctx.lineWidth = 2 * ICON_RENDER_SCALE;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y - cannonDrawH * 0.7, cannonDrawW * 0.42, Math.PI * 0.15, Math.PI * 0.85);
+          ctx.stroke();
+        }
+      }
+
+      // 我方子弹
+      ctx.fillStyle = "#d8f6ff";
+      for (const b of game.bullets) {
+        const glow = Math.min(0.45, (b.r - 3) * 0.06);
+        if (glow > 0) {
+          ctx.globalAlpha = glow;
+          ctx.fillStyle = "#8ee8ff";
+          ctx.beginPath();
+          ctx.arc(b.x, b.y, b.r * 1.8, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = "#d8f6ff";
+        }
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // 敌方子弹
+      ctx.fillStyle = "#ff8a8a";
+      for (const eb of game.enemyBullets) {
+        ctx.fillRect(eb.x - eb.w / 2, eb.y - eb.h / 2, eb.w, eb.h);
+      }
+
+      // 掉落物
+      for (const o of game.objects) {
+        const renderScale = getRenderScaleForType(o.type);
+        const drawW = o.w * renderScale;
+        const drawH = o.h * renderScale;
+        // 中文注释：用精灵图替换掉落物基础外观；若图片未加载则回退到原来的图形绘制
+        const sprite =
+          o.type === "smallRock" ? images.rockSmall
+            : o.type === "mediumRock" ? images.rockMedium
+              : o.type === "hugeRock" ? images.rockHuge
+                : o.type === "monster" ? images.monsterEnemy
+                  : o.type === "coinPack" ? images.coinPack
+                    : o.type === "invincibleItem" ? images.powerInvincible
+                      : o.type === "shadowItem" ? images.powerShadow
+                        : o.type === "rapidItem" ? images.powerRapid
+                          : null;
+
+        if (sprite) {
+          ctx.drawImage(sprite, o.x - drawW / 2, o.y - drawH / 2, drawW, drawH);
+        } else {
+          ctx.fillStyle = o.color;
+          ctx.beginPath();
+          if (o.type === "monster") {
+            ctx.roundRect(o.x - drawW / 2, o.y - drawH / 2, drawW, drawH, 10);
+          } else if (o.type === "coinPack") {
+            ctx.roundRect(o.x - drawW / 2, o.y - drawH / 2, drawW, drawH, 5);
+          } else if (o.type === "invincibleItem" || o.type === "shadowItem" || o.type === "rapidItem") {
+            ctx.roundRect(o.x - drawW / 2, o.y - drawH / 2, drawW, drawH, 7);
+          } else {
+            ctx.arc(o.x, o.y, drawW * 0.5, 0, Math.PI * 2);
+          }
+          ctx.fill();
+        }
+
+        if (o.type === "invincibleItem" || o.type === "shadowItem" || o.type === "rapidItem") {
+          ctx.fillStyle = "#172534";
+          ctx.font = `bold ${Math.round(12 * renderScale)}px Arial`;
+          ctx.textAlign = "center";
+          // 中文注释：道具图标不再显示字母标识
+        }
+
+        // 中文注释：按需求关闭 rock 裂缝特效，改用血条展示被打碎进度
+        if (false && isRockType(o.type) && o.maxHp > 1 && (o.crackLevel || 0) > 0) {
+          const hpRatio = o.hp / Math.max(1, o.maxHp);
+          const dmg = Math.max(0, Math.min(1, 1 - hpRatio)); // 0~1
+          const seedBase = (Math.floor((o.crackSeed || 0) * 1e9) ^ (o.crackLevel * 1337)) >>> 0;
+          const impacts = o.crackImpacts && o.crackImpacts.length > 0 ? o.crackImpacts : [{ x: o.x, y: o.y, angle: 0, flashLife: 0 }];
+
+          const crackNetworks = Math.min(14, 3 + (o.crackLevel * 2));
+
+          // 中文注释：沿锯齿路径画“光线裂缝”：由宽到窄多层半透明白/青色叠出体积光感
+          function strokeLightCrack(sx, sy, a, len, steps, rand, dmgLocal, flashBoost) {
+            const nx = -Math.sin(a);
+            const ny = Math.cos(a);
+            let cx = sx;
+            let cy = sy;
+            const pts = [{ x: cx, y: cy }];
+            for (let s = 0; s < steps; s++) {
+              const t = s / Math.max(1, steps - 1);
+              const seg = (len / steps) * (0.85 + rand() * 0.55);
+              const jitter = (0.18 + dmgLocal * 0.25) * (1 - t) + 0.04;
+              const bend = (rand() - 0.5) * jitter;
+              const px = Math.cos(a) * seg + nx * seg * bend + nx * seg * (rand() - 0.5) * 0.08;
+              const py = Math.sin(a) * seg + ny * seg * bend + ny * seg * (rand() - 0.5) * 0.08;
+              cx += px;
+              cy += py;
+              pts.push({ x: cx, y: cy });
+            }
+            const baseA = 0.28 + dmgLocal * 0.35 + flashBoost * 0.5;
+            const layers = [
+              { w: 7 + dmgLocal * 5 + flashBoost * 4, a: baseA * 0.35, color: "rgba(120,230,255," },
+              { w: 3.5 + dmgLocal * 2.5 + flashBoost * 2, a: baseA * 0.55, color: "rgba(200,255,255," },
+              { w: 1.4 + dmgLocal * 0.8, a: Math.min(1, baseA * 0.95 + flashBoost * 0.4), color: "rgba(255,255,255," }
+            ];
+            ctx.lineCap = "round";
+            ctx.lineJoin = "round";
+            ctx.shadowBlur = 10 + flashBoost * 14 + dmgLocal * 6;
+            ctx.shadowColor = "rgba(180, 255, 255, 0.85)";
+            for (const L of layers) {
+              ctx.globalAlpha = Math.min(1, L.a);
+              ctx.strokeStyle = `${L.color}${L.a})`;
+              ctx.lineWidth = L.w;
+              ctx.beginPath();
+              ctx.moveTo(pts[0].x, pts[0].y);
+              for (let p = 1; p < pts.length; p++) ctx.lineTo(pts[p].x, pts[p].y);
+              ctx.stroke();
+            }
+            ctx.shadowBlur = 0;
+          }
+
+          ctx.save();
+          ctx.lineCap = "round";
+          ctx.lineJoin = "round";
+
+          for (let i = 0; i < crackNetworks; i++) {
+            const imp = impacts[i % impacts.length];
+            const rand = mulberry32((seedBase + i * 9973) >>> 0);
+            const spread = 0.75 + dmg * 0.7;
+            const a = imp.angle + (rand() - 0.5) * spread;
+            const len = Math.min(drawW, drawH) * (0.55 + rand() * 0.65) * (0.8 + dmg * 0.35);
+            const steps = 12 + Math.floor(dmg * 14);
+            const startJitter = drawW * (0.04 + rand() * 0.06);
+            const sx = imp.x + (rand() - 0.5) * startJitter;
+            const sy = imp.y + (rand() - 0.5) * startJitter;
+            const flashBoost = imp.flashLife > 0 ? Math.min(1, imp.flashLife / 0.52) : 0;
+            strokeLightCrack(sx, sy, a, len, steps, rand, dmg, flashBoost);
+          }
+
+          // 中文注释：每个仍带 flashLife 的命中点：从该点射出短促高亮光线，表示“刚裂开”的那一下
+          for (const imp of impacts) {
+            if (!(imp.flashLife > 0)) continue;
+            const pulse = Math.min(1, imp.flashLife / 0.52);
+            const rand = mulberry32((seedBase + 777 + Math.floor(imp.x * 3 + imp.y * 5)) >>> 0);
+            const rayCount = 10 + Math.floor(dmg * 4);
+            const reach = Math.min(drawW, drawH) * (0.38 + pulse * 0.22);
+            ctx.shadowBlur = 16 * pulse;
+            ctx.shadowColor = "rgba(255, 255, 255, 0.9)";
+            for (let r = 0; r < rayCount; r++) {
+              const ra = imp.angle + (r / rayCount) * Math.PI * 2 * 0.85 + (rand() - 0.5) * 0.4;
+              const len = reach * (0.55 + rand() * 0.45);
+              ctx.globalAlpha = 0.35 * pulse + 0.25;
+              ctx.strokeStyle = `rgba(220, 255, 255, ${0.5 + pulse * 0.45})`;
+              ctx.lineWidth = 2 + pulse * 3;
+              ctx.beginPath();
+              ctx.moveTo(imp.x, imp.y);
+              ctx.lineTo(imp.x + Math.cos(ra) * len, imp.y + Math.sin(ra) * len);
+              ctx.stroke();
+              ctx.globalAlpha = 0.85 * pulse;
+              ctx.strokeStyle = "rgba(255, 255, 255, 0.95)";
+              ctx.lineWidth = 1 + pulse;
+              ctx.beginPath();
+              ctx.moveTo(imp.x, imp.y);
+              ctx.lineTo(imp.x + Math.cos(ra) * len * 0.92, imp.y + Math.sin(ra) * len * 0.92);
+              ctx.stroke();
+            }
+            ctx.shadowBlur = 0;
+            ctx.globalAlpha = 0.55 * pulse;
+            ctx.fillStyle = "rgba(255, 255, 255, 0.9)";
+            ctx.beginPath();
+            ctx.arc(imp.x, imp.y, 2.5 + pulse * 4, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          ctx.globalAlpha = 1;
+          ctx.restore();
+        }
+
+        if (isRockType(o.type) && o.shatterFlash > 0) {
+          ctx.globalAlpha = Math.max(0, Math.min(1, o.shatterFlash / 0.15)) * 0.9;
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.arc(o.x, o.y, drawW * 0.58, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.globalAlpha = 1;
+        }
+
+        // 中文注释：给 rock 显示绿色血条，作为被打碎进度
+        if (!isPowerupType(o.type)) {
+          const hpRatio = Math.max(0, Math.min(1, o.hp / Math.max(1, o.maxHp || 1)));
+          ctx.fillStyle = "rgba(0,0,0,0.5)";
+          ctx.fillRect(o.x - drawW / 2, o.y - drawH / 2 - 8 * renderScale, drawW, 4 * renderScale);
+          ctx.fillStyle = "#7fff9c";
+          ctx.fillRect(o.x - drawW / 2, o.y - drawH / 2 - 8 * renderScale, drawW * hpRatio, 4 * renderScale);
+        }
+      }
+
+      // 中文注释：道具状态文字，最后1秒会闪动
+      const statusList = [];
+      if (p && p.effects.invincible > 0 && effectVisible(p.effects.invincible)) statusList.push(`Shield ${p.effects.invincible.toFixed(1)}s`);
+      if (p && p.effects.shadow > 0 && effectVisible(p.effects.shadow)) statusList.push(`Shadow ${p.effects.shadow.toFixed(1)}s`);
+      if (p && p.effects.rapid > 0 && effectVisible(p.effects.rapid)) statusList.push(`Rapid ${p.effects.rapid.toFixed(1)}s`);
+      if (statusList.length > 0) {
+        ctx.fillStyle = "#d7ecff";
+        ctx.font = "bold 13px Arial";
+        ctx.textAlign = "left";
+        for (let i = 0; i < statusList.length; i++) {
+          ctx.fillText(statusList[i], 14, 74 + i * 15);
+        }
+      }
+
+      // 粒子
+      for (const pt of game.particles) {
+        ctx.globalAlpha = Math.max(0, pt.life);
+        const size = pt.size || 3;
+        if (pt.coinParticle && images.coinIcon) {
+          // 中文注释：金币粒子用金币图标绘制，确保“每个粒子都是一颗金币”
+          ctx.drawImage(images.coinIcon, pt.x - size / 2, pt.y - size / 2, size, size);
+        } else {
+          ctx.fillStyle = pt.color;
+          ctx.fillRect(pt.x, pt.y, size, size);
+        }
+      }
+      ctx.globalAlpha = 1;
+
+      // 中文注释：绘制升级时从炮台上方弹出的等级文本
+      for (const f of game.floatTexts) {
+        ctx.globalAlpha = Math.max(0, Math.min(1, f.life));
+        ctx.fillStyle = f.color;
+        ctx.font = "bold 20px Arial";
+        ctx.textAlign = "center";
+        ctx.fillText(f.text, f.x, f.y);
+      }
+      ctx.globalAlpha = 1;
+      ctx.restore();
+    }
+
+    let lastTime = performance.now();
+    function loop(now) {
+      const dt = Math.min(0.033, (now - lastTime) / 1000);
+      lastTime = now;
+      update(dt);
+      draw();
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+
+    function startGame() {
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      resetGame();
+      overlay.style.display = "none";
+      startMusic();
+    }
+
+    startBtn.onclick = startGame;
+
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "ArrowLeft" || e.key.toLowerCase() === "a") game.keys.left = true;
+      if (e.key === "ArrowRight" || e.key.toLowerCase() === "d") game.keys.right = true;
+    });
+    window.addEventListener("keyup", (e) => {
+      if (e.key === "ArrowLeft" || e.key.toLowerCase() === "a") game.keys.left = false;
+      if (e.key === "ArrowRight" || e.key.toLowerCase() === "d") game.keys.right = false;
+    });
+
+    function pointerMove(clientX) {
+      const rect = canvas.getBoundingClientRect();
+      game.touchX = clientX - rect.left;
+    }
+    canvas.addEventListener("pointerdown", (e) => {
+      canvas.setPointerCapture(e.pointerId);
+      pointerMove(e.clientX);
+    });
+    canvas.addEventListener("pointermove", (e) => pointerMove(e.clientX));
+    canvas.addEventListener("pointerup", () => { game.touchX = null; });
+    canvas.addEventListener("pointercancel", () => { game.touchX = null; });
+  </script>
+</body>
+</html>
